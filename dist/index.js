@@ -22002,6 +22002,14 @@
   // App.tsx
   var import_react4 = __toESM(require_react(), 1);
 
+  // types.ts
+  var ExportFormat = /* @__PURE__ */ ((ExportFormat2) => {
+    ExportFormat2["PNG"] = "PNG";
+    ExportFormat2["C"] = "C";
+    ExportFormat2["ASM"] = "ASM";
+    return ExportFormat2;
+  })(ExportFormat || {});
+
   // constants.ts
   var WIDTH = 128;
   var HEIGHT = 96;
@@ -22136,9 +22144,12 @@
     importWeights,
     onWeightChange,
     onWeightCommit,
-    palette
+    palette,
+    exportFormat,
+    setExportFormat
   }) => {
     const fileInputRef = (0, import_react.useRef)(null);
+    const [showExportMenu, setShowExportMenu] = (0, import_react.useState)(false);
     const handleImportClick = () => {
       fileInputRef.current?.click();
     };
@@ -22149,13 +22160,13 @@
         e.target.value = "";
       }
     };
-    return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("header", { className: "bg-[#111] border-b-4 border-[#000] p-4 flex items-center justify-between z-10", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "flex items-center gap-4 shrink-0", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h1", { className: "text-3xl font-bold text-yellow-500 tracking-widest drop-shadow-md", children: "PMODE1 EDITOR" }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "flex-1 mx-8 flex justify-center items-center gap-8 min-w-0 overflow-hidden", children: importWeights && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "flex items-center gap-6 bg-black bg-opacity-40 p-2 px-6 border-x border-gray-800 rounded-lg", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "text-xs text-blue-400 font-bold uppercase tracking-tighter whitespace-nowrap", children: "IMPORT BIAS:" }),
-        importWeights.map((weight, idx) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "flex flex-col items-center w-64 gap-1", children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("header", { className: "relative bg-[#111] border-b-4 border-[#000] p-4 flex items-center justify-between z-50", children: [
+      !importWeights && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "flex items-center gap-4 shrink-0", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h1", { className: "text-3xl font-bold text-yellow-500 tracking-widest drop-shadow-md", children: "PMODE1 EDITOR" }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "flex-1 mx-4 flex justify-center items-center gap-4 min-w-0 overflow-hidden", children: importWeights && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "flex-1 flex items-center gap-4 bg-black bg-opacity-40 p-2 px-4 border-x border-gray-800 rounded-lg min-w-0", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "text-xs text-blue-400 font-bold uppercase tracking-tighter whitespace-nowrap shrink-0", children: "IMPORT BIAS:" }),
+        importWeights.map((weight, idx) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "flex flex-col items-center flex-1 min-w-[60px] gap-1", children: [
           /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "flex items-center gap-2 w-full justify-between", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "w-4 h-4 border border-gray-600 rounded-sm", style: { backgroundColor: palette[idx] } }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "w-4 h-4 border border-gray-600 rounded-sm shrink-0", style: { backgroundColor: palette[idx] } }),
             /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "text-[10px] text-gray-300 font-mono", children: [
               weight > 0 ? "+" : "",
               weight.toFixed(2)
@@ -22225,7 +22236,7 @@
             type: "file",
             ref: fileInputRef,
             className: "hidden",
-            accept: "image/png, image/jpeg, image/gif",
+            accept: "image/png, image/jpeg, image/gif, .c, .asm, .txt, text/plain",
             onChange: handleFileChange
           }
         ),
@@ -22244,7 +22255,32 @@
             className: "retro-button px-4 py-1 bg-green-600 text-white text-xl hover:bg-green-500",
             children: "EXPORT"
           }
-        )
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "relative", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+            "button",
+            {
+              onClick: () => setShowExportMenu(!showExportMenu),
+              className: "retro-button px-2 py-1 bg-green-800 text-white text-xl hover:bg-green-700 min-w-[60px]",
+              children: [
+                exportFormat,
+                " \u25BE"
+              ]
+            }
+          ),
+          showExportMenu && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "absolute right-0 top-full mt-2 bg-[#222] border-2 border-[#000] shadow-lg z-50 flex flex-col min-w-[80px]", children: Object.values(ExportFormat).map((format) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+            "button",
+            {
+              className: `px-4 py-2 text-left hover:bg-gray-700 text-xl ${exportFormat === format ? "text-yellow-500" : "text-white"}`,
+              onClick: () => {
+                setExportFormat(format);
+                setShowExportMenu(false);
+              },
+              children: format
+            },
+            format
+          )) })
+        ] })
       ] })
     ] });
   };
@@ -22977,6 +23013,7 @@
     const [scrap, setScrap] = (0, import_react4.useState)(null);
     const [rawImport, setRawImport] = (0, import_react4.useState)(null);
     const [importWeights, setImportWeights] = (0, import_react4.useState)([0, 0, 0, 0]);
+    const [exportFormat, setExportFormat] = (0, import_react4.useState)("PNG" /* PNG */);
     const currentPalette = (0, import_react4.useMemo)(() => PALETTES[paletteIdx], [paletteIdx]);
     const paletteRGB = (0, import_react4.useMemo)(() => {
       return currentPalette.map((hex) => ({
@@ -23076,73 +23113,130 @@
       }
     }, [rawImport, importWeights, quantize]);
     const handleImport = (0, import_react4.useCallback)((file) => {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const img = new Image();
-        img.onload = () => {
-          const canvas = document.createElement("canvas");
-          canvas.width = WIDTH;
-          canvas.height = HEIGHT;
-          const ctx = canvas.getContext("2d");
-          if (!ctx)
-            return;
-          ctx.fillStyle = currentPalette[0];
-          ctx.fillRect(0, 0, WIDTH, HEIGHT);
-          const targetAspect = WIDTH / HEIGHT;
-          const imgAspect = img.width / img.height;
-          let dw, dh, dx, dy;
-          if (imgAspect > targetAspect) {
-            dw = WIDTH;
-            dh = WIDTH / imgAspect;
-            dx = 0;
-            dy = (HEIGHT - dh) / 2;
-          } else {
-            dh = HEIGHT;
-            dw = HEIGHT * imgAspect;
-            dy = 0;
-            dx = (WIDTH - dw) / 2;
-          }
-          ctx.drawImage(img, dx, dy, dw, dh);
-          const imgData = ctx.getImageData(0, 0, WIDTH, HEIGHT);
-          setImportWeights([0, 0, 0, 0]);
-          const initialPixels = quantize(imgData, [0, 0, 0, 0]);
-          setRawImport({ imageData: imgData, bgIndex: 0 });
-          setPixelData(initialPixels);
-          saveToHistory(initialPixels);
-        };
-        img.src = e.target?.result;
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        const canvas = document.createElement("canvas");
+        canvas.width = WIDTH;
+        canvas.height = HEIGHT;
+        const ctx = canvas.getContext("2d");
+        if (!ctx)
+          return;
+        ctx.fillStyle = currentPalette[0];
+        ctx.fillRect(0, 0, WIDTH, HEIGHT);
+        const targetAspect = WIDTH / HEIGHT;
+        const imgAspect = img.width / img.height;
+        let dw, dh, dx, dy;
+        if (imgAspect > targetAspect) {
+          dw = WIDTH;
+          dh = WIDTH / imgAspect;
+          dx = 0;
+          dy = (HEIGHT - dh) / 2;
+        } else {
+          dh = HEIGHT;
+          dw = HEIGHT * imgAspect;
+          dy = 0;
+          dx = (WIDTH - dw) / 2;
+        }
+        ctx.drawImage(img, dx, dy, dw, dh);
+        const imgData = ctx.getImageData(0, 0, WIDTH, HEIGHT);
+        setImportWeights([0, 0, 0, 0]);
+        const initialPixels = quantize(imgData, [0, 0, 0, 0]);
+        setRawImport({ imageData: imgData, bgIndex: 0 });
+        setPixelData(initialPixels);
+        saveToHistory(initialPixels);
       };
-      reader.readAsDataURL(file);
-    }, [currentPalette, quantize, saveToHistory]);
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const text = e.target?.result;
+          const hexRegex = /(?:0x|\$)?([0-9a-fA-F]{2})/g;
+          const matches = [...text.matchAll(hexRegex)];
+          const bytes = matches.map((m) => parseInt(m[1], 16)).slice(0, 3072);
+          while (bytes.length < 3072) {
+            bytes.push(0);
+          }
+          const inverseMapping = paletteIdx === 0 ? [0, 2, 3, 1] : [0, 1, 2, 3];
+          const newData = new Uint8Array(WIDTH * HEIGHT);
+          for (let i = 0; i < 3072; i++) {
+            const byte = bytes[i];
+            for (let p = 0; p < 4; p++) {
+              const translatedPixel = byte >> 6 - p * 2 & 3;
+              const appPixel = inverseMapping[translatedPixel];
+              const pixelIdx = i * 4 + p;
+              if (pixelIdx < newData.length) {
+                newData[pixelIdx] = appPixel;
+              }
+            }
+          }
+          setRawImport(null);
+          setPixelData(newData);
+          saveToHistory(newData);
+        };
+        reader.readAsText(file);
+      };
+      img.src = url;
+    }, [currentPalette, quantize, saveToHistory, paletteIdx]);
     const handleWeightChange = (idx, val) => {
       const newWeights = [...importWeights];
       newWeights[idx] = val;
       setImportWeights(newWeights);
     };
     const handleWeightCommit = () => saveToHistory(new Uint8Array(pixelData));
-    const downloadPNG = (0, import_react4.useCallback)(() => {
-      const canvas = document.createElement("canvas");
-      canvas.width = WIDTH;
-      canvas.height = HEIGHT;
-      const ctx = canvas.getContext("2d");
-      if (!ctx)
-        return;
-      const imageData = ctx.createImageData(WIDTH, HEIGHT);
-      for (let i = 0; i < pixelData.length; i++) {
-        const colorHex = currentPalette[pixelData[i]];
-        const r = parseInt(colorHex.slice(1, 3), 16), g = parseInt(colorHex.slice(3, 5), 16), b = parseInt(colorHex.slice(5, 7), 16);
-        const idx = i * 4;
-        imageData.data[idx] = r;
-        imageData.data[idx + 1] = g;
-        imageData.data[idx + 2] = b;
-        imageData.data[idx + 3] = 255;
+    const handleExport = (0, import_react4.useCallback)(() => {
+      if (exportFormat === "PNG" /* PNG */) {
+        const canvas = document.createElement("canvas");
+        canvas.width = WIDTH;
+        canvas.height = HEIGHT;
+        const ctx = canvas.getContext("2d");
+        if (!ctx)
+          return;
+        const imageData = ctx.createImageData(WIDTH, HEIGHT);
+        for (let i = 0; i < pixelData.length; i++) {
+          const colorHex = currentPalette[pixelData[i]];
+          const r = parseInt(colorHex.slice(1, 3), 16), g = parseInt(colorHex.slice(3, 5), 16), b = parseInt(colorHex.slice(5, 7), 16);
+          const idx = i * 4;
+          imageData.data[idx] = r;
+          imageData.data[idx + 1] = g;
+          imageData.data[idx + 2] = b;
+          imageData.data[idx + 3] = 255;
+        }
+        ctx.putImageData(imageData, 0, 0);
+        const link = document.createElement("a");
+        link.download = "pmode1_artwork.png";
+        link.href = canvas.toDataURL();
+        link.click();
+      } else {
+        const bytes = [];
+        const colorMapping = paletteIdx === 0 ? [0, 3, 1, 2] : [0, 1, 2, 3];
+        for (let y = 0; y < HEIGHT; y++) {
+          for (let x = 0; x < WIDTH; x += 4) {
+            let byte = 0;
+            for (let p = 0; p < 4; p++) {
+              const pixel = pixelData[y * WIDTH + (x + p)];
+              const translatedPixel = colorMapping[pixel & 3];
+              byte |= translatedPixel << 6 - p * 2;
+            }
+            bytes.push(byte);
+          }
+        }
+        let content = "";
+        if (exportFormat === "C" /* C */) {
+          content = bytes.map((b) => `0x${b.toString(16).padStart(2, "0")},`).join("\n");
+        } else {
+          content = bytes.map((b) => ` FCB $${b.toString(16).padStart(2, "0")}`).join("\n");
+        }
+        const blob = new Blob([content], { type: "text/plain" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.download = exportFormat === "C" /* C */ ? "pmode1_artwork.c" : "pmode1_artwork.asm";
+        link.href = url;
+        link.click();
+        URL.revokeObjectURL(url);
       }
-      ctx.putImageData(imageData, 0, 0);
-      const link = document.createElement("a");
-      link.download = "pmode1_artwork.png";
-      link.href = canvas.toDataURL();
-      link.click();
-    }, [pixelData, currentPalette]);
+    }, [pixelData, currentPalette, exportFormat, paletteIdx]);
     const handleCopy = (0, import_react4.useCallback)(async () => {
       const canvas = document.createElement("canvas");
       canvas.width = WIDTH;
@@ -23182,7 +23276,14 @@
             const blob = await item.getType(imageType);
             const file = new File([blob], "pasted_image.png", { type: imageType });
             handleImport(file);
-            break;
+            return;
+          }
+          const textType = item.types.find((type) => type === "text/plain");
+          if (textType) {
+            const blob = await item.getType(textType);
+            const file = new File([blob], "pasted_text.txt", { type: textType });
+            handleImport(file);
+            return;
           }
         }
       } catch (err) {
@@ -23197,7 +23298,7 @@
           redo,
           canUndo: historyIndex > 0,
           canRedo: historyIndex < history.length - 1,
-          download: downloadPNG,
+          download: handleExport,
           clear: clearCanvas,
           onCopy: handleCopy,
           onPaste: handlePaste,
@@ -23205,7 +23306,9 @@
           importWeights: rawImport ? importWeights : null,
           onWeightChange: handleWeightChange,
           onWeightCommit: handleWeightCommit,
-          palette: currentPalette
+          palette: currentPalette,
+          exportFormat,
+          setExportFormat
         }
       ),
       /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("main", { className: "flex flex-1 overflow-hidden", children: [
