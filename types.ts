@@ -11,6 +11,12 @@ export enum Tool {
   Paste = 'Paste'
 }
 
+export enum ExportFormat {
+  PNG = 'PNG',
+  C = 'C',
+  ASM = 'ASM'
+}
+
 export type ColorHex = '#00FF00' | '#FF0000' | '#FFFF00' | '#0000FF';
 
 export interface Point {

@@ -1,6 +1,6 @@
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { Tool, ColorHex, Point } from './types';
+import { Tool, ColorHex, Point, ExportFormat } from './types';
 import { WIDTH, HEIGHT, PALETTES, PALETTE_NAMES_SET, ZOOM } from './constants';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
@@ -31,6 +31,7 @@ const App: React.FC = () => {
   
   const [rawImport, setRawImport] = useState<RawImport | null>(null);
   const [importWeights, setImportWeights] = useState<number[]>([0, 0, 0, 0]);
+  const [exportFormat, setExportFormat] = useState<ExportFormat>(ExportFormat.PNG);
 
   const currentPalette = useMemo(() => PALETTES[paletteIdx], [paletteIdx]);
   
@@ -141,33 +142,68 @@ const App: React.FC = () => {
   }, [rawImport, importWeights, quantize]);
 
   const handleImport = useCallback((file: File) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = WIDTH; canvas.height = HEIGHT;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-        ctx.fillStyle = currentPalette[0];
-        ctx.fillRect(0, 0, WIDTH, HEIGHT);
-        const targetAspect = WIDTH / HEIGHT;
-        const imgAspect = img.width / img.height;
-        let dw, dh, dx, dy;
-        if (imgAspect > targetAspect) { dw = WIDTH; dh = WIDTH / imgAspect; dx = 0; dy = (HEIGHT - dh) / 2; }
-        else { dh = HEIGHT; dw = HEIGHT * imgAspect; dy = 0; dx = (WIDTH - dw) / 2; }
-        ctx.drawImage(img, dx, dy, dw, dh);
-        const imgData = ctx.getImageData(0, 0, WIDTH, HEIGHT);
-        setImportWeights([0, 0, 0, 0]);
-        const initialPixels = quantize(imgData, [0, 0, 0, 0]);
-        setRawImport({ imageData: imgData, bgIndex: 0 });
-        setPixelData(initialPixels);
-        saveToHistory(initialPixels);
-      };
-      img.src = e.target?.result as string;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const canvas = document.createElement('canvas');
+      canvas.width = WIDTH; canvas.height = HEIGHT;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.fillStyle = currentPalette[0];
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      const targetAspect = WIDTH / HEIGHT;
+      const imgAspect = img.width / img.height;
+      let dw, dh, dx, dy;
+      if (imgAspect > targetAspect) { dw = WIDTH; dh = WIDTH / imgAspect; dx = 0; dy = (HEIGHT - dh) / 2; }
+      else { dh = HEIGHT; dw = HEIGHT * imgAspect; dy = 0; dx = (WIDTH - dw) / 2; }
+      ctx.drawImage(img, dx, dy, dw, dh);
+      const imgData = ctx.getImageData(0, 0, WIDTH, HEIGHT);
+      setImportWeights([0, 0, 0, 0]);
+      const initialPixels = quantize(imgData, [0, 0, 0, 0]);
+      setRawImport({ imageData: imgData, bgIndex: 0 });
+      setPixelData(initialPixels);
+      saveToHistory(initialPixels);
     };
-    reader.readAsDataURL(file);
-  }, [currentPalette, quantize, saveToHistory]);
+
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const text = e.target?.result as string;
+        const hexRegex = /(?:0x|\$)?([0-9a-fA-F]{2})/g;
+        const matches = [...text.matchAll(hexRegex)];
+        const bytes = matches.map(m => parseInt(m[1], 16)).slice(0, 3072);
+        
+        while (bytes.length < 3072) {
+          bytes.push(0);
+        }
+        
+        const inverseMapping = paletteIdx === 0 ? [0, 2, 3, 1] : [0, 1, 2, 3];
+        const newData = new Uint8Array(WIDTH * HEIGHT);
+        
+        for (let i = 0; i < 3072; i++) {
+          const byte = bytes[i];
+          for (let p = 0; p < 4; p++) {
+            const translatedPixel = (byte >> (6 - (p * 2))) & 0x03;
+            const appPixel = inverseMapping[translatedPixel];
+            const pixelIdx = i * 4 + p;
+            if (pixelIdx < newData.length) {
+              newData[pixelIdx] = appPixel;
+            }
+          }
+        }
+        
+        setRawImport(null);
+        setPixelData(newData);
+        saveToHistory(newData);
+      };
+      reader.readAsText(file);
+    };
+
+    img.src = url;
+  }, [currentPalette, quantize, saveToHistory, paletteIdx]);
 
   const handleWeightChange = (idx: number, val: number) => {
     const newWeights = [...importWeights];
@@ -177,20 +213,59 @@ const App: React.FC = () => {
 
   const handleWeightCommit = () => saveToHistory(new Uint8Array(pixelData));
 
-  const downloadPNG = useCallback(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = WIDTH; canvas.height = HEIGHT;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    const imageData = ctx.createImageData(WIDTH, HEIGHT);
-    for (let i = 0; i < pixelData.length; i++) {
-      const colorHex = currentPalette[pixelData[i]];
-      const r = parseInt(colorHex.slice(1, 3), 16), g = parseInt(colorHex.slice(3, 5), 16), b = parseInt(colorHex.slice(5, 7), 16);
-      const idx = i * 4; imageData.data[idx] = r; imageData.data[idx + 1] = g; imageData.data[idx + 2] = b; imageData.data[idx + 3] = 255;
+  const handleExport = useCallback(() => {
+    if (exportFormat === ExportFormat.PNG) {
+      const canvas = document.createElement('canvas');
+      canvas.width = WIDTH; canvas.height = HEIGHT;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const imageData = ctx.createImageData(WIDTH, HEIGHT);
+      for (let i = 0; i < pixelData.length; i++) {
+        const colorHex = currentPalette[pixelData[i]];
+        const r = parseInt(colorHex.slice(1, 3), 16), g = parseInt(colorHex.slice(3, 5), 16), b = parseInt(colorHex.slice(5, 7), 16);
+        const idx = i * 4; imageData.data[idx] = r; imageData.data[idx + 1] = g; imageData.data[idx + 2] = b; imageData.data[idx + 3] = 255;
+      }
+      ctx.putImageData(imageData, 0, 0);
+      const link = document.createElement('a'); link.download = 'pmode1_artwork.png'; link.href = canvas.toDataURL(); link.click();
+    } else {
+      // C or ASM export
+      const bytes: number[] = [];
+      
+      // Translation mapping for Motorola 6847 VDG
+      // Palette 0 (Set 1): App [Green, Red, Yellow, Blue] -> 6847 [Green, Yellow, Blue, Red]
+      // Palette 1 (Set 2): App [Buff, Cyan, Magenta, Orange] -> 6847 [Buff, Cyan, Magenta, Orange]
+      const colorMapping = paletteIdx === 0 ? [0, 3, 1, 2] : [0, 1, 2, 3];
+
+      for (let y = 0; y < HEIGHT; y++) {
+        for (let x = 0; x < WIDTH; x += 4) {
+          let byte = 0;
+          for (let p = 0; p < 4; p++) {
+            const pixel = pixelData[y * WIDTH + (x + p)];
+            const translatedPixel = colorMapping[pixel & 0x03];
+            // 2 bits per pixel. Leftmost in high bits.
+            // p=0: bits 7-6, p=1: bits 5-4, p=2: bits 3-2, p=3: bits 1-0
+            byte |= translatedPixel << (6 - (p * 2));
+          }
+          bytes.push(byte);
+        }
+      }
+
+      let content = '';
+      if (exportFormat === ExportFormat.C) {
+        content = bytes.map(b => `0x${b.toString(16).padStart(2, '0')},`).join('\n');
+      } else {
+        content = bytes.map(b => ` FCB $${b.toString(16).padStart(2, '0')}`).join('\n');
+      }
+
+      const blob = new Blob([content], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.download = exportFormat === ExportFormat.C ? 'pmode1_artwork.c' : 'pmode1_artwork.asm';
+      link.href = url;
+      link.click();
+      URL.revokeObjectURL(url);
     }
-    ctx.putImageData(imageData, 0, 0);
-    const link = document.createElement('a'); link.download = 'pmode1_artwork.png'; link.href = canvas.toDataURL(); link.click();
-  }, [pixelData, currentPalette]);
+  }, [pixelData, currentPalette, exportFormat, paletteIdx]);
 
   const handleCopy = useCallback(async () => {
     const canvas = document.createElement('canvas');
@@ -227,7 +302,14 @@ const App: React.FC = () => {
           const blob = await item.getType(imageType);
           const file = new File([blob], "pasted_image.png", { type: imageType });
           handleImport(file);
-          break;
+          return;
+        }
+        const textType = item.types.find(type => type === 'text/plain');
+        if (textType) {
+          const blob = await item.getType(textType);
+          const file = new File([blob], "pasted_text.txt", { type: textType });
+          handleImport(file);
+          return;
         }
       }
     } catch (err) {
@@ -239,9 +321,9 @@ const App: React.FC = () => {
     <div className="flex flex-col h-full bg-[#1e1e1e] select-none">
       <Header 
         undo={undo} redo={redo} canUndo={historyIndex > 0} canRedo={historyIndex < history.length - 1}
-        download={downloadPNG} clear={clearCanvas} onCopy={handleCopy} onPaste={handlePaste} onImport={handleImport}
+        download={handleExport} clear={clearCanvas} onCopy={handleCopy} onPaste={handlePaste} onImport={handleImport}
         importWeights={rawImport ? importWeights : null} onWeightChange={handleWeightChange} onWeightCommit={handleWeightCommit}
-        palette={currentPalette}
+        palette={currentPalette} exportFormat={exportFormat} setExportFormat={setExportFormat}
       />
       <main className="flex flex-1 overflow-hidden">
         <Sidebar 

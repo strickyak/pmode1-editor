@@ -1,5 +1,6 @@
 
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
+import { ExportFormat } from '../types';
 
 interface HeaderProps {
   undo: () => void;
@@ -15,6 +16,8 @@ interface HeaderProps {
   onWeightChange: (idx: number, val: number) => void;
   onWeightCommit: () => void;
   palette: string[];
+  exportFormat: ExportFormat;
+  setExportFormat: (format: ExportFormat) => void;
 }
 
 const Header: React.FC<HeaderProps> = ({ 
@@ -30,9 +33,12 @@ const Header: React.FC<HeaderProps> = ({
   importWeights,
   onWeightChange,
   onWeightCommit,
-  palette
+  palette,
+  exportFormat,
+  setExportFormat
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [showExportMenu, setShowExportMenu] = useState(false);
 
   const handleImportClick = () => {
     fileInputRef.current?.click();
@@ -47,22 +53,24 @@ const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className="bg-[#111] border-b-4 border-[#000] p-4 flex items-center justify-between z-10">
-      <div className="flex items-center gap-4 shrink-0">
-        <h1 className="text-3xl font-bold text-yellow-500 tracking-widest drop-shadow-md">
-          PMODE1 EDITOR
-        </h1>
-      </div>
+    <header className="relative bg-[#111] border-b-4 border-[#000] p-4 flex items-center justify-between z-50">
+      {!importWeights && (
+        <div className="flex items-center gap-4 shrink-0">
+          <h1 className="text-3xl font-bold text-yellow-500 tracking-widest drop-shadow-md">
+            PMODE1 EDITOR
+          </h1>
+        </div>
+      )}
 
       {/* Middle Section: Sliders */}
-      <div className="flex-1 mx-8 flex justify-center items-center gap-8 min-w-0 overflow-hidden">
+      <div className="flex-1 mx-4 flex justify-center items-center gap-4 min-w-0 overflow-hidden">
         {importWeights && (
-          <div className="flex items-center gap-6 bg-black bg-opacity-40 p-2 px-6 border-x border-gray-800 rounded-lg">
-            <span className="text-xs text-blue-400 font-bold uppercase tracking-tighter whitespace-nowrap">IMPORT BIAS:</span>
+          <div className="flex-1 flex items-center gap-4 bg-black bg-opacity-40 p-2 px-4 border-x border-gray-800 rounded-lg min-w-0">
+            <span className="text-xs text-blue-400 font-bold uppercase tracking-tighter whitespace-nowrap shrink-0">IMPORT BIAS:</span>
             {importWeights.map((weight, idx) => (
-              <div key={idx} className="flex flex-col items-center w-64 gap-1">
+              <div key={idx} className="flex flex-col items-center flex-1 min-w-[60px] gap-1">
                 <div className="flex items-center gap-2 w-full justify-between">
-                  <div className="w-4 h-4 border border-gray-600 rounded-sm" style={{backgroundColor: palette[idx]}} />
+                  <div className="w-4 h-4 border border-gray-600 rounded-sm shrink-0" style={{backgroundColor: palette[idx]}} />
                   <span className="text-[10px] text-gray-300 font-mono">{weight > 0 ? '+' : ''}{weight.toFixed(2)}</span>
                 </div>
                 <input 
@@ -118,7 +126,7 @@ const Header: React.FC<HeaderProps> = ({
           type="file" 
           ref={fileInputRef} 
           className="hidden" 
-          accept="image/png, image/jpeg, image/gif"
+          accept="image/png, image/jpeg, image/gif, .c, .asm, .txt, text/plain"
           onChange={handleFileChange}
         />
         <button 
@@ -133,6 +141,30 @@ const Header: React.FC<HeaderProps> = ({
         >
           EXPORT
         </button>
+        <div className="relative">
+          <button 
+            onClick={() => setShowExportMenu(!showExportMenu)}
+            className="retro-button px-2 py-1 bg-green-800 text-white text-xl hover:bg-green-700 min-w-[60px]"
+          >
+            {exportFormat} ▾
+          </button>
+          {showExportMenu && (
+            <div className="absolute right-0 top-full mt-2 bg-[#222] border-2 border-[#000] shadow-lg z-50 flex flex-col min-w-[80px]">
+              {Object.values(ExportFormat).map((format) => (
+                <button
+                  key={format}
+                  className={`px-4 py-2 text-left hover:bg-gray-700 text-xl ${exportFormat === format ? 'text-yellow-500' : 'text-white'}`}
+                  onClick={() => {
+                    setExportFormat(format);
+                    setShowExportMenu(false);
+                  }}
+                >
+                  {format}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </header>
   );
