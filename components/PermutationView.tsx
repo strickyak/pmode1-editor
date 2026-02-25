@@ -1,18 +1,19 @@
 
 import React, { useMemo, useEffect, useRef } from 'react';
-import { WIDTH, HEIGHT } from '../constants';
 
 interface PermutationViewProps {
   pixelData: Uint8Array;
   onSelect: (mapping: number[]) => void;
   onCancel: () => void;
   palette: string[];
+  width: number;
+  height: number;
 }
 
-const PermutationView: React.FC<PermutationViewProps> = ({ pixelData, onSelect, onCancel, palette }) => {
+const PermutationView: React.FC<PermutationViewProps> = ({ pixelData, onSelect, onCancel, palette, width, height }) => {
   const permutations = useMemo(() => {
     const results: number[][] = [];
-    const arr = [0, 1, 2, 3];
+    const arr = palette.map((_, i) => i);
 
     const permute = (a: number[], m: number[] = []) => {
       if (a.length === 0) {
@@ -28,7 +29,7 @@ const PermutationView: React.FC<PermutationViewProps> = ({ pixelData, onSelect, 
 
     permute(arr);
     return results;
-  }, []);
+  }, [palette]);
 
   return (
     <div className="flex flex-col items-center w-full h-full max-w-6xl">
@@ -42,7 +43,7 @@ const PermutationView: React.FC<PermutationViewProps> = ({ pixelData, onSelect, 
         </button>
       </div>
       
-      <div className="grid grid-cols-4 md:grid-cols-6 gap-4 p-4 bg-[#111] retro-border w-full">
+      <div className={`grid ${palette.length > 2 ? 'grid-cols-4 md:grid-cols-6' : 'grid-cols-2'} gap-4 p-4 bg-[#111] retro-border w-full`}>
         {permutations.map((p, idx) => (
           <PermutationIcon 
             key={idx} 
@@ -50,6 +51,8 @@ const PermutationView: React.FC<PermutationViewProps> = ({ pixelData, onSelect, 
             pixelData={pixelData} 
             onClick={() => onSelect(p)} 
             palette={palette}
+            width={width}
+            height={height}
           />
         ))}
       </div>
@@ -62,9 +65,11 @@ interface IconProps {
   pixelData: Uint8Array;
   onClick: () => void;
   palette: string[];
+  width: number;
+  height: number;
 }
 
-const PermutationIcon: React.FC<IconProps> = ({ mapping, pixelData, onClick, palette }) => {
+const PermutationIcon: React.FC<IconProps> = ({ mapping, pixelData, onClick, palette, width, height }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -73,11 +78,11 @@ const PermutationIcon: React.FC<IconProps> = ({ mapping, pixelData, onClick, pal
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const imageData = ctx.createImageData(WIDTH, HEIGHT);
+    const imageData = ctx.createImageData(width, height);
     for (let i = 0; i < pixelData.length; i++) {
       const originalIndex = pixelData[i];
       const mappedIndex = mapping[originalIndex];
-      const colorHex = palette[mappedIndex];
+      const colorHex = palette[mappedIndex] || palette[0] || '#000000';
       
       const r = parseInt(colorHex.slice(1, 3), 16);
       const g = parseInt(colorHex.slice(3, 5), 16);
@@ -90,7 +95,7 @@ const PermutationIcon: React.FC<IconProps> = ({ mapping, pixelData, onClick, pal
       imageData.data[idx + 3] = 255;
     }
     ctx.putImageData(imageData, 0, 0);
-  }, [pixelData, mapping, palette]);
+  }, [pixelData, mapping, palette, width, height]);
 
   const isTrivial = mapping.every((v, i) => v === i);
 
@@ -103,8 +108,8 @@ const PermutationIcon: React.FC<IconProps> = ({ mapping, pixelData, onClick, pal
     >
       <canvas 
         ref={canvasRef} 
-        width={WIDTH} 
-        height={HEIGHT} 
+        width={width} 
+        height={height} 
         className="w-full h-auto block"
         style={{ imageRendering: 'pixelated' }}
       />

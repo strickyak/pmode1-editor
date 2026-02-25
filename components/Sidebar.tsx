@@ -1,7 +1,7 @@
 
 import React from 'react';
-import { Tool } from '../types';
-import { PALETTE_NAMES_SET } from '../constants';
+import { Tool, PMode } from '../types';
+import { PALETTE_NAMES_SET_PMODE1, PALETTE_NAMES_SET_PMODE4 } from '../constants';
 
 interface SidebarProps {
   currentTool: Tool;
@@ -15,6 +15,7 @@ interface SidebarProps {
   palette: string[];
   fontSizeIdx?: number;
   setFontSizeIdx?: (idx: number) => void;
+  currentPMode: PMode;
 }
 
 const Sidebar: React.FC<SidebarProps> = ({ 
@@ -28,11 +29,12 @@ const Sidebar: React.FC<SidebarProps> = ({
   paletteIdx,
   palette,
   fontSizeIdx = 0,
-  setFontSizeIdx
+  setFontSizeIdx,
+  currentPMode
 }) => {
   const tools = [
     { id: Tool.Pencil, label: '✎', title: 'Pencil' },
-    { id: Tool.Eraser, label: '▧', title: 'Eraser' },
+    { id: Tool.LargePencil, label: '✐', title: 'Large Pen' },
     { id: Tool.Bucket, label: '🪣', title: 'Fill' },
     { id: Tool.Line, label: '╱', title: 'Line' },
     { id: Tool.Rect, label: '□', title: 'Rectangle' },
@@ -42,7 +44,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     { id: Tool.Paste, label: '📋', title: 'Paste' },
   ];
 
-  const paletteNames = PALETTE_NAMES_SET[paletteIdx];
+  const paletteNames = currentPMode === PMode.PMODE1 ? PALETTE_NAMES_SET_PMODE1[paletteIdx] : PALETTE_NAMES_SET_PMODE4[paletteIdx];
 
   return (
     <aside className="w-24 bg-[#222] border-r-4 border-black p-2 flex flex-col gap-4 overflow-y-auto custom-scrollbar">
@@ -109,7 +111,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             <button
               key={idx}
               onClick={() => setColorIdx(idx)}
-              className={`w-full h-7 retro-border border-2 ${
+              className={`w-full h-7 retro-border border-2 border-gray-600 ${
                 currentColorIdx === idx ? 'ring-2 ring-white scale-105' : ''
               }`}
               style={{ backgroundColor: color }}
@@ -121,7 +123,7 @@ const Sidebar: React.FC<SidebarProps> = ({
 
       <div className="mt-auto flex flex-col items-center border-t border-gray-700 pt-2">
         <div 
-          className="w-10 h-10 retro-border border-2" 
+          className="w-10 h-10 retro-border border-2 border-gray-600" 
           style={{ backgroundColor: palette[currentColorIdx] }}
         />
         <span className="text-[9px] mt-1 text-gray-400 text-center leading-tight">
