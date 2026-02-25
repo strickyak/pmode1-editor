@@ -1,7 +1,7 @@
 
 export enum Tool {
   Pencil = 'Pencil',
-  Eraser = 'Eraser',
+  LargePencil = 'LargePencil',
   Bucket = 'Bucket',
   Rect = 'Rect',
   Circle = 'Circle',
@@ -9,6 +9,11 @@ export enum Tool {
   Text = 'Text',
   Copy = 'Copy',
   Paste = 'Paste'
+}
+
+export enum PMode {
+  PMODE1 = 'PMODE1',
+  PMODE4 = 'PMODE4'
 }
 
 export enum ExportFormat {

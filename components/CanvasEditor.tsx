@@ -83,7 +83,7 @@ const CanvasEditor: React.FC<CanvasEditorProps> = ({
     ctx.clearRect(0, 0, width, height);
     const imageData = ctx.createImageData(width, height);
     for (let i = 0; i < pixelData.length; i++) {
-      const colorHex = palette[pixelData[i]];
+      const colorHex = palette[pixelData[i]] || palette[0] || '#000000';
       const r = parseInt(colorHex.slice(1, 3), 16);
       const g = parseInt(colorHex.slice(3, 5), 16);
       const b = parseInt(colorHex.slice(5, 7), 16);
@@ -138,7 +138,7 @@ const CanvasEditor: React.FC<CanvasEditorProps> = ({
       const imgData = ctx.createImageData(width, height);
       for (let i = 0; i < tempData.length; i++) {
         if (tempData[i] === 255) continue;
-        const colorHex = palette[tempData[i]];
+        const colorHex = palette[tempData[i]] || palette[0] || '#000000';
         const idx = i * 4;
         imgData.data[idx] = parseInt(colorHex.slice(1, 3), 16);
         imgData.data[idx + 1] = parseInt(colorHex.slice(3, 5), 16);
@@ -163,7 +163,7 @@ const CanvasEditor: React.FC<CanvasEditorProps> = ({
           const py = startY + y;
           if (px >= 0 && px < width && py >= 0 && py < height) {
             const colorIdx = scrap.data[y * scrap.w + x];
-            const colorHex = palette[colorIdx];
+            const colorHex = palette[colorIdx] || palette[0] || '#000000';
             const targetIdx = (py * width + px) * 4;
             imgData.data[targetIdx] = parseInt(colorHex.slice(1, 3), 16);
             imgData.data[targetIdx + 1] = parseInt(colorHex.slice(3, 5), 16);
@@ -182,9 +182,13 @@ const CanvasEditor: React.FC<CanvasEditorProps> = ({
       const right = Math.max(startPoint.x, mousePoint.x);
       const bottom = Math.max(startPoint.y, mousePoint.y);
       
-      ctx.strokeStyle = '#000000';
-      ctx.setLineDash([2, 1]);
+      ctx.strokeStyle = 'rgba(255, 255, 0, 0.8)'; // Semi-transparent yellow
+      ctx.setLineDash([2, 2]);
       ctx.strokeRect(left, top, right - left + 1, bottom - top + 1);
+      
+      // Add a very subtle fill to highlight the selected area
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+      ctx.fillRect(left, top, right - left + 1, bottom - top + 1);
     }
 
   }, [currentTool, inputText, mousePoint, currentColorIdx, font, palette, width, height, bakeText, scrap, isDrawing, startPoint]);
@@ -201,16 +205,29 @@ const CanvasEditor: React.FC<CanvasEditorProps> = ({
     };
   };
 
-  const drawPoint = (data: Uint8Array, x: number, y: number, colorIdx: number) => {
-    if (x >= 0 && x < width && y >= 0 && y < height) data[y * width + x] = colorIdx;
+  const drawPoint = (data: Uint8Array, x: number, y: number, colorIdx: number, size: number = 1) => {
+    if (size === 1) {
+      if (x >= 0 && x < width && y >= 0 && y < height) data[y * width + x] = colorIdx;
+    } else {
+      const offset = Math.floor(size / 2);
+      for (let dy = -offset; dy <= offset; dy++) {
+        for (let dx = -offset; dx <= offset; dx++) {
+          const px = x + dx;
+          const py = y + dy;
+          if (px >= 0 && px < width && py >= 0 && py < height) {
+            data[py * width + px] = colorIdx;
+          }
+        }
+      }
+    }
   };
 
-  const drawLine = (data: Uint8Array, x0: number, y0: number, x1: number, y1: number, colorIdx: number) => {
+  const drawLine = (data: Uint8Array, x0: number, y0: number, x1: number, y1: number, colorIdx: number, size: number = 1) => {
     const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
     const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
     let err = dx - dy;
     while (true) {
-      drawPoint(data, x0, y0, colorIdx);
+      drawPoint(data, x0, y0, colorIdx, size);
       if (x0 === x1 && y0 === y1) break;
       const e2 = 2 * err;
       if (e2 > -dy) { err -= dy; x0 += sx; }
@@ -285,9 +302,10 @@ const CanvasEditor: React.FC<CanvasEditorProps> = ({
     setIsDrawing(true);
     setStartPoint(pt);
     
-    if (currentTool === Tool.Pencil || currentTool === Tool.Eraser) {
+    if (currentTool === Tool.Pencil || currentTool === Tool.LargePencil) {
       const newData = new Uint8Array(pixelData);
-      drawPoint(newData, pt.x, pt.y, currentTool === Tool.Eraser ? 0 : currentColorIdx);
+      const size = currentTool === Tool.LargePencil ? 3 : 1;
+      drawPoint(newData, pt.x, pt.y, currentColorIdx, size);
       // Update state live, but don't commit to history yet
       setPixelsLive(newData);
     } else if (currentTool === Tool.Bucket) {
@@ -303,9 +321,10 @@ const CanvasEditor: React.FC<CanvasEditorProps> = ({
 
     if (!isDrawing) return;
 
-    if (currentTool === Tool.Pencil || currentTool === Tool.Eraser) {
+    if (currentTool === Tool.Pencil || currentTool === Tool.LargePencil) {
       const newData = new Uint8Array(pixelData);
-      if (startPoint) drawLine(newData, startPoint.x, startPoint.y, pt.x, pt.y, currentTool === Tool.Eraser ? 0 : currentColorIdx);
+      const size = currentTool === Tool.LargePencil ? 3 : 1;
+      if (startPoint) drawLine(newData, startPoint.x, startPoint.y, pt.x, pt.y, currentColorIdx, size);
       setStartPoint(pt);
       // Update state live for feedback
       setPixelsLive(newData);
@@ -327,7 +346,7 @@ const CanvasEditor: React.FC<CanvasEditorProps> = ({
 
       const imgData = ctx.createImageData(width, height);
       for (let i = 0; i < tempData.length; i++) {
-        const c = palette[tempData[i]];
+        const c = palette[tempData[i]] || palette[0] || '#000000';
         const idx = i * 4;
         imgData.data[idx] = parseInt(c.slice(1, 3), 16);
         imgData.data[idx + 1] = parseInt(c.slice(3, 5), 16);
@@ -359,11 +378,11 @@ const CanvasEditor: React.FC<CanvasEditorProps> = ({
         }
         setScrap({ data: scrapData, w, h });
       }
-    } else if (currentTool === Tool.Pencil || currentTool === Tool.Eraser) {
+    } else if (currentTool === Tool.Pencil || currentTool === Tool.LargePencil) {
       // Commit the whole stroke to history once
       commitPixels(pixelData);
     // Fix redundant tool type checks to resolve TypeScript 'no overlap' errors.
-    // Narrowing from previous blocks means currentTool cannot be Pencil or Eraser here.
+    // Narrowing from previous blocks means currentTool cannot be Pencil or LargePencil here.
     } else if (currentTool === Tool.Line || currentTool === Tool.Rect || currentTool === Tool.Circle) {
       const newData = new Uint8Array(pixelData);
       if (startPoint) {
