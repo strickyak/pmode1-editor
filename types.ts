@@ -13,13 +13,17 @@ export enum Tool {
 
 export enum PMode {
   PMODE1 = 'PMODE1',
-  PMODE4 = 'PMODE4'
+  PMODE3 = 'PMODE3',
+  PMODE4 = 'PMODE4',
+  CROP = 'CROP'
 }
 
 export enum ExportFormat {
   PNG = 'PNG',
   C = 'C',
-  ASM = 'ASM'
+  ASM = 'ASM',
+  BIN = 'BIN',
+  BASIC = 'BASIC'
 }
 
 export type ColorHex = '#00FF00' | '#FF0000' | '#FFFF00' | '#0000FF';

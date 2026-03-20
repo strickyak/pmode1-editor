@@ -1,6 +1,6 @@
 
 import React, { useRef, useEffect, useState, useCallback } from 'react';
-import { Tool, Point } from '../types';
+import { Tool, Point, PMode } from '../types';
 import { FONTS, getCharBitmap, Font } from '../fonts';
 
 interface Scrap {
@@ -17,11 +17,15 @@ interface CanvasEditorProps {
   currentColorIdx: number;
   width: number;
   height: number;
-  zoom: number;
+  zoomX: number;
+  zoomY: number;
   palette: string[];
   fontSizeIdx: number;
   scrap: Scrap | null;
   setScrap: (scrap: Scrap) => void;
+  currentPMode: PMode;
+  fullColorData: ImageData | null;
+  onCrop: (croppedData: ImageData) => void;
 }
 
 const CanvasEditor: React.FC<CanvasEditorProps> = ({
@@ -32,11 +36,15 @@ const CanvasEditor: React.FC<CanvasEditorProps> = ({
   currentColorIdx,
   width,
   height,
-  zoom,
+  zoomX,
+  zoomY,
   palette,
   fontSizeIdx,
   scrap,
-  setScrap
+  setScrap,
+  currentPMode,
+  fullColorData,
+  onCrop
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
@@ -81,20 +89,31 @@ const CanvasEditor: React.FC<CanvasEditorProps> = ({
     if (!ctx) return;
 
     ctx.clearRect(0, 0, width, height);
-    const imageData = ctx.createImageData(width, height);
-    for (let i = 0; i < pixelData.length; i++) {
-      const colorHex = palette[pixelData[i]] || palette[0] || '#000000';
-      const r = parseInt(colorHex.slice(1, 3), 16);
-      const g = parseInt(colorHex.slice(3, 5), 16);
-      const b = parseInt(colorHex.slice(5, 7), 16);
-      const idx = i * 4;
-      imageData.data[idx] = r;
-      imageData.data[idx+1] = g;
-      imageData.data[idx+2] = b;
-      imageData.data[idx+3] = 255;
+
+    if (currentPMode === PMode.CROP) {
+      if (fullColorData) {
+        ctx.putImageData(fullColorData, 0, 0);
+      } else {
+        // Draw a placeholder or empty background
+        ctx.fillStyle = '#111';
+        ctx.fillRect(0, 0, width, height);
+      }
+    } else {
+      const imageData = ctx.createImageData(width, height);
+      for (let i = 0; i < pixelData.length; i++) {
+        const colorHex = palette[pixelData[i]] || palette[0] || '#000000';
+        const r = parseInt(colorHex.slice(1, 3), 16);
+        const g = parseInt(colorHex.slice(3, 5), 16);
+        const b = parseInt(colorHex.slice(5, 7), 16);
+        const idx = i * 4;
+        imageData.data[idx] = r;
+        imageData.data[idx+1] = g;
+        imageData.data[idx+2] = b;
+        imageData.data[idx+3] = 255;
+      }
+      ctx.putImageData(imageData, 0, 0);
     }
-    ctx.putImageData(imageData, 0, 0);
-  }, [pixelData, width, height, palette]);
+  }, [pixelData, width, height, palette, currentPMode, fullColorData]);
 
   // Utility to draw text to a Uint8Array
   const bakeText = useCallback((data: Uint8Array, text: string, x: number, y: number, colorIdx: number, activeFont: Font) => {
@@ -129,50 +148,136 @@ const CanvasEditor: React.FC<CanvasEditorProps> = ({
     const ctx = overlay.getContext('2d');
     if (!ctx) return;
 
+    ctx.setLineDash([]);
     ctx.clearRect(0, 0, width, height);
 
-    // Text preview
-    if (currentTool === Tool.Text && inputText.length > 0) {
-      const tempData = new Uint8Array(width * height).fill(255); 
-      bakeText(tempData, inputText, mousePoint.x, mousePoint.y, currentColorIdx, font);
-      const imgData = ctx.createImageData(width, height);
-      for (let i = 0; i < tempData.length; i++) {
-        if (tempData[i] === 255) continue;
-        const colorHex = palette[tempData[i]] || palette[0] || '#000000';
-        const idx = i * 4;
-        imgData.data[idx] = parseInt(colorHex.slice(1, 3), 16);
-        imgData.data[idx + 1] = parseInt(colorHex.slice(3, 5), 16);
-        imgData.data[idx + 2] = parseInt(colorHex.slice(5, 7), 16);
-        imgData.data[idx + 3] = 255;
+    if (currentPMode === PMode.CROP && isDrawing && startPoint) {
+      const dx = mousePoint.x - startPoint.x;
+      const dy = mousePoint.y - startPoint.y;
+      
+      // Fixed 4:3 aspect ratio (width:height) to match PMODE targets
+      const aspect = 4 / 3;
+      
+      let w = Math.abs(dx);
+      let h = w / aspect;
+      
+      // Adjust sign based on mouse direction
+      if (dy < 0) h = -h;
+      
+      const xMin = Math.min(startPoint.x, startPoint.x + dx);
+      const xMax = Math.max(startPoint.x, startPoint.x + dx);
+      const yMin = Math.min(startPoint.y, startPoint.y + h);
+      const yMax = Math.max(startPoint.y, startPoint.y + h);
+
+      // Only dim and draw marquee if we have a real selection
+      if (Math.abs(dx) > 2) {
+        // Dim outside more clearly
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+        // Top
+        ctx.fillRect(0, 0, width, yMin);
+        // Bottom
+        ctx.fillRect(0, yMax, width, height - yMax);
+        // Left
+        ctx.fillRect(0, yMin, xMin, yMax - yMin);
+        // Right
+        ctx.fillRect(xMax, yMin, width - xMax, yMax - yMin);
+
+        // Draw marquee AFTER dimming so it's on top
+        ctx.strokeStyle = '#00ff00'; // Bright green
+        ctx.lineWidth = Math.max(2, width / 200); // Slightly thicker
+        ctx.setLineDash([ctx.lineWidth * 3, ctx.lineWidth * 3]);
+        ctx.strokeRect(xMin, yMin, xMax - xMin, yMax - yMin);
       }
-      ctx.putImageData(imgData, 0, 0);
+      
+      return;
     }
 
-    // Paste preview
-    if (currentTool === Tool.Paste && scrap) {
-      const imgData = ctx.createImageData(width, height);
-      // Initialize with fully transparent
-      for (let i = 0; i < imgData.data.length; i+=4) imgData.data[i+3] = 0;
+    // Helper to draw a pixelated point/line/rect/circle using Canvas API for preview
+    const drawPreviewPixel = (x: number, y: number, color: string, alpha: number = 1) => {
+      ctx.fillStyle = color;
+      ctx.globalAlpha = alpha;
+      ctx.fillRect(x, y, 1, 1);
+      ctx.globalAlpha = 1;
+    };
 
-      const startX = Math.round(mousePoint.x - scrap.w / 2);
-      const startY = Math.round(mousePoint.y - scrap.h / 2);
+    // Shape previews
+    if (isDrawing && startPoint && currentPMode !== PMode.CROP) {
+      const colorHex = palette[currentColorIdx] || palette[0] || '#000000';
+      ctx.fillStyle = colorHex;
 
-      for (let y = 0; y < scrap.h; y++) {
-        for (let x = 0; x < scrap.w; x++) {
-          const px = startX + x;
-          const py = startY + y;
-          if (px >= 0 && px < width && py >= 0 && py < height) {
-            const colorIdx = scrap.data[y * scrap.w + x];
-            const colorHex = palette[colorIdx] || palette[0] || '#000000';
-            const targetIdx = (py * width + px) * 4;
-            imgData.data[targetIdx] = parseInt(colorHex.slice(1, 3), 16);
-            imgData.data[targetIdx + 1] = parseInt(colorHex.slice(3, 5), 16);
-            imgData.data[targetIdx + 2] = parseInt(colorHex.slice(5, 7), 16);
-            imgData.data[targetIdx + 3] = 180; // Semi-transparent preview
+      if (currentTool === Tool.Line) {
+        const x0 = startPoint.x, y0 = startPoint.y;
+        const x1 = mousePoint.x, y1 = mousePoint.y;
+        const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+        const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+        let err = dx - dy;
+        let cx = x0, cy = y0;
+        while (true) {
+          ctx.fillRect(cx, cy, 1, 1);
+          if (cx === x1 && cy === y1) break;
+          const e2 = 2 * err;
+          if (e2 > -dy) { err -= dy; cx += sx; }
+          if (e2 < dx) { err += dx; cy += sy; }
+        }
+      } else if (currentTool === Tool.Rect) {
+        const left = Math.min(startPoint.x, mousePoint.x);
+        const top = Math.min(startPoint.y, mousePoint.y);
+        const w = Math.abs(mousePoint.x - startPoint.x) + 1;
+        const h = Math.abs(mousePoint.y - startPoint.y) + 1;
+        ctx.fillRect(left, top, w, 1);
+        ctx.fillRect(left, top + h - 1, w, 1);
+        ctx.fillRect(left, top, 1, h);
+        ctx.fillRect(left + w - 1, top, 1, h);
+      } else if (currentTool === Tool.Circle) {
+        const xc = startPoint.x, yc = startPoint.y;
+        const r = Math.floor(Math.sqrt(Math.pow(mousePoint.x - xc, 2) + Math.pow(mousePoint.y - yc, 2)));
+        let x = 0, y = r, d = 3 - 2 * r;
+        const plot = (x: number, y: number) => {
+          ctx.fillRect(xc + x, yc + y, 1, 1); ctx.fillRect(xc - x, yc + y, 1, 1);
+          ctx.fillRect(xc + x, yc - y, 1, 1); ctx.fillRect(xc - x, yc - y, 1, 1);
+          ctx.fillRect(xc + y, yc + x, 1, 1); ctx.fillRect(xc - y, yc + x, 1, 1);
+          ctx.fillRect(xc + y, yc - x, 1, 1); ctx.fillRect(xc - y, yc - x, 1, 1);
+        };
+        while (y >= x) { plot(x, y); x++; if (d > 0) { y--; d = d + 4 * (x - y) + 10; } else { d = d + 4 * x + 6; } }
+      }
+    }
+
+    // Text preview using Canvas API
+    if (currentTool === Tool.Text && inputText.length > 0) {
+      const totalWidth = inputText.length * (font.width + 1) - 1;
+      const startX = Math.round(mousePoint.x - totalWidth / 2);
+      const startY = Math.round(mousePoint.y - font.height / 2);
+      const colorHex = palette[currentColorIdx] || palette[0] || '#000000';
+      ctx.fillStyle = colorHex;
+
+      for (let i = 0; i < inputText.length; i++) {
+        const char = inputText[i];
+        const bitmap = getCharBitmap(font, char);
+        const charOffsetX = startX + i * (font.width + 1);
+        for (let row = 0; row < font.height; row++) {
+          const bits = bitmap[row];
+          for (let col = 0; col < font.width; col++) {
+            if ((bits >> (font.width - 1 - col)) & 1) {
+              ctx.fillRect(charOffsetX + col, startY + row, 1, 1);
+            }
           }
         }
       }
-      ctx.putImageData(imgData, 0, 0);
+    }
+
+    // Paste preview using Canvas API
+    if (currentTool === Tool.Paste && scrap) {
+      const startX = Math.round(mousePoint.x - scrap.w / 2);
+      const startY = Math.round(mousePoint.y - scrap.h / 2);
+      ctx.globalAlpha = 0.7;
+      for (let y = 0; y < scrap.h; y++) {
+        for (let x = 0; x < scrap.w; x++) {
+          const colorIdx = scrap.data[y * scrap.w + x];
+          ctx.fillStyle = palette[colorIdx] || palette[0] || '#000000';
+          ctx.fillRect(startX + x, startY + y, 1, 1);
+        }
+      }
+      ctx.globalAlpha = 1;
     }
 
     // Copy selection rectangle
@@ -191,7 +296,7 @@ const CanvasEditor: React.FC<CanvasEditorProps> = ({
       ctx.fillRect(left, top, right - left + 1, bottom - top + 1);
     }
 
-  }, [currentTool, inputText, mousePoint, currentColorIdx, font, palette, width, height, bakeText, scrap, isDrawing, startPoint]);
+  }, [currentTool, inputText, mousePoint, currentColorIdx, font, palette, width, height, scrap, isDrawing, startPoint, currentPMode]);
 
   const getCanvasPoint = (e: React.MouseEvent | MouseEvent): Point => {
     const canvas = canvasRef.current;
@@ -269,7 +374,15 @@ const CanvasEditor: React.FC<CanvasEditorProps> = ({
 
   const handleMouseDown = (e: React.MouseEvent) => {
     const pt = getCanvasPoint(e);
+    console.log('MouseDown at:', pt, 'Mode:', currentPMode);
     
+    if (currentPMode === PMode.CROP) {
+      setIsDrawing(true);
+      setStartPoint(pt);
+      setMousePoint(pt);
+      return;
+    }
+
     if (currentTool === Tool.Text) {
       if (inputText.length > 0) {
         const newData = new Uint8Array(pixelData);
@@ -321,6 +434,8 @@ const CanvasEditor: React.FC<CanvasEditorProps> = ({
 
     if (!isDrawing) return;
 
+    if (currentPMode === PMode.CROP) return;
+
     if (currentTool === Tool.Pencil || currentTool === Tool.LargePencil) {
       const newData = new Uint8Array(pixelData);
       const size = currentTool === Tool.LargePencil ? 3 : 1;
@@ -328,38 +443,84 @@ const CanvasEditor: React.FC<CanvasEditorProps> = ({
       setStartPoint(pt);
       // Update state live for feedback
       setPixelsLive(newData);
-    } else if (currentTool === Tool.Copy) {
-      // Logic handled in overlay useEffect
-    } else {
-      const overlay = overlayRef.current;
-      if (!overlay) return;
-      const ctx = overlay.getContext('2d');
-      if (!ctx) return;
-      ctx.clearRect(0, 0, width, height);
-      
-      const tempData = new Uint8Array(pixelData);
-      if (startPoint) {
-          if (currentTool === Tool.Line) drawLine(tempData, startPoint.x, startPoint.y, pt.x, pt.y, currentColorIdx);
-          if (currentTool === Tool.Rect) drawRect(tempData, startPoint.x, startPoint.y, pt.x, pt.y, currentColorIdx);
-          if (currentTool === Tool.Circle) drawCircle(tempData, startPoint.x, startPoint.y, pt.x, pt.y, currentColorIdx);
-      }
-
-      const imgData = ctx.createImageData(width, height);
-      for (let i = 0; i < tempData.length; i++) {
-        const c = palette[tempData[i]] || palette[0] || '#000000';
-        const idx = i * 4;
-        imgData.data[idx] = parseInt(c.slice(1, 3), 16);
-        imgData.data[idx + 1] = parseInt(c.slice(3, 5), 16);
-        imgData.data[idx + 2] = parseInt(c.slice(5, 7), 16);
-        imgData.data[idx + 3] = 255;
-      }
-      ctx.putImageData(imgData, 0, 0);
     }
   };
 
   const handleMouseUp = (e: React.MouseEvent) => {
     if (!isDrawing) return;
     const pt = getCanvasPoint(e);
+
+    if (currentPMode === PMode.CROP && startPoint && fullColorData) {
+      const dx = pt.x - startPoint.x;
+      const dy = pt.y - startPoint.y;
+      const aspect = 4 / 3;
+      
+      let w = Math.abs(dx);
+      let h = w / aspect;
+      if (dy < 0) h = -h;
+
+      const x0 = Math.floor(Math.min(startPoint.x, startPoint.x + dx));
+      const y0 = Math.floor(Math.min(startPoint.y, startPoint.y + h));
+      const cropW = Math.floor(Math.abs(dx));
+      const cropH = Math.floor(Math.abs(h));
+
+      // Clear overlay immediately
+      const overlay = overlayRef.current;
+      if (overlay) {
+        const octx = overlay.getContext('2d');
+        if (octx) {
+          octx.setLineDash([]);
+          octx.clearRect(0, 0, width, height);
+        }
+      }
+      
+      // Reset drawing state before potentially heavy operation
+      setIsDrawing(false);
+      setStartPoint(null);
+
+      if (cropW > 5 && cropH > 5) {
+        console.log('Completing crop:', { x0, y0, cropW, cropH });
+        
+        // Ensure the output is always exactly 4:3.
+        // We round the width to the nearest multiple of 4 to ensure the height is an integer.
+        const outputW = Math.max(Math.round(cropW / 4) * 4, 320);
+        const outputH = (outputW * 3) / 4;
+
+        // Create a temporary canvas to perform the crop and scale
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = outputW;
+        tempCanvas.height = outputH;
+        const tempCtx = tempCanvas.getContext('2d');
+        
+        if (tempCtx) {
+          // Draw the fullColorData to the temp canvas first
+          const offscreen = document.createElement('canvas');
+          offscreen.width = width;
+          offscreen.height = height;
+          const offCtx = offscreen.getContext('2d');
+          
+          if (offCtx) {
+            offCtx.putImageData(fullColorData, 0, 0);
+            
+            // Draw the cropped portion scaled to fit the 4:3 output dimensions
+            tempCtx.imageSmoothingEnabled = true;
+            tempCtx.imageSmoothingQuality = 'high';
+            
+            // Use the exact float values for source coordinates to maintain 4:3 perfectly
+            const srcX = Math.min(startPoint.x, startPoint.x + dx);
+            const srcY = Math.min(startPoint.y, startPoint.y + h);
+            const srcW = Math.abs(dx);
+            const srcH = Math.abs(h);
+            
+            tempCtx.drawImage(offscreen, srcX, srcY, srcW, srcH, 0, 0, outputW, outputH);
+            
+            const newImageData = tempCtx.getImageData(0, 0, outputW, outputH);
+            onCrop(newImageData);
+          }
+        }
+      }
+      return;
+    }
 
     if (currentTool === Tool.Copy && startPoint) {
       const x1 = Math.min(startPoint.x, pt.x);
@@ -400,18 +561,23 @@ const CanvasEditor: React.FC<CanvasEditorProps> = ({
     setStartPoint(null);
   };
 
-  const canvasStyle = {
-    width: `${width * zoom}px`,
-    height: `${height * zoom}px`,
+  const cropZoom = Math.min(1280 / width, 960 / height);
+  const canvasStyle = currentPMode === PMode.CROP ? {
+    width: `${width * cropZoom}px`,
+    height: `${height * cropZoom}px`,
+    cursor: 'crosshair',
+  } : {
+    width: `${width * zoomX}px`,
+    height: `${height * zoomY}px`,
     cursor: 'crosshair',
     imageRendering: 'pixelated' as const,
   };
 
   return (
-    <div className="relative shadow-2xl retro-border bg-black shrink-0" style={canvasStyle}>
-      <canvas ref={canvasRef} width={width} height={height} className="absolute inset-0 z-0 pointer-events-none w-full h-full" />
+    <div className="relative shadow-2xl retro-border bg-black overflow-hidden" style={canvasStyle}>
+      <canvas ref={canvasRef} width={width} height={height} className="relative z-0 pointer-events-none w-full h-full block" />
       <canvas ref={overlayRef} width={width} height={height} className="absolute inset-0 z-10 pointer-events-none w-full h-full" />
-      <div className="absolute inset-0 z-20 w-full h-full"
+      <div className="absolute inset-0 z-20 w-full h-full pointer-events-auto bg-transparent cursor-crosshair"
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}

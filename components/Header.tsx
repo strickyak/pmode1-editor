@@ -15,6 +15,8 @@ interface HeaderProps {
   importWeights: number[] | null;
   onWeightChange: (idx: number, val: number) => void;
   onWeightCommit: () => void;
+  ditherAmount: number;
+  onDitherChange: (val: number) => void;
   palette: string[];
   exportFormat: ExportFormat;
   setExportFormat: (format: ExportFormat) => void;
@@ -35,6 +37,8 @@ const Header: React.FC<HeaderProps> = ({
   importWeights,
   onWeightChange,
   onWeightCommit,
+  ditherAmount,
+  onDitherChange,
   palette,
   exportFormat,
   setExportFormat,
@@ -59,38 +63,36 @@ const Header: React.FC<HeaderProps> = ({
 
   return (
     <header className="relative bg-[#111] border-b-4 border-[#000] p-4 flex items-center justify-between z-50">
-      {!importWeights && (
-        <div className="flex items-center gap-4 shrink-0">
-          <div className="relative">
-            <button 
-              onClick={() => setShowPModeMenu(!showPModeMenu)}
-              className="text-3xl font-bold text-yellow-500 tracking-widest drop-shadow-md hover:text-yellow-400 flex items-center gap-2"
-            >
-              {currentPMode} ▾
-            </button>
-            {showPModeMenu && (
-              <div className="absolute left-0 top-full mt-2 bg-[#222] border-2 border-[#000] shadow-lg z-50 flex flex-col min-w-[150px]">
-                {Object.values(PMode).map((mode) => (
-                  <button
-                    key={mode}
-                    className={`px-4 py-2 text-left hover:bg-gray-700 text-xl font-bold tracking-widest ${currentPMode === mode ? 'text-yellow-500' : 'text-white'}`}
-                    onClick={() => {
-                      setPMode(mode);
-                      setShowPModeMenu(false);
-                    }}
-                  >
-                    {mode}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+      <div className="flex items-center gap-4 shrink-0">
+        <div className="relative">
+          <button 
+            onClick={() => setShowPModeMenu(!showPModeMenu)}
+            className="text-3xl font-bold text-yellow-500 tracking-widest drop-shadow-md hover:text-yellow-400 flex items-center gap-2"
+          >
+            {currentPMode} ▾
+          </button>
+          {showPModeMenu && (
+            <div className="absolute left-0 top-full mt-2 bg-[#222] border-2 border-[#000] shadow-lg z-50 flex flex-col min-w-[150px]">
+              {Object.values(PMode).map((mode) => (
+                <button
+                  key={mode}
+                  className={`px-4 py-2 text-left hover:bg-gray-700 text-xl font-bold tracking-widest ${currentPMode === mode ? 'text-yellow-500' : 'text-white'}`}
+                  onClick={() => {
+                    setPMode(mode);
+                    setShowPModeMenu(false);
+                  }}
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-      )}
+      </div>
 
       {/* Middle Section: Sliders */}
       <div className="flex-1 mx-4 flex justify-center items-center gap-4 min-w-0 overflow-hidden">
-        {importWeights && (
+        {importWeights && currentPMode !== PMode.CROP && (
           <div className="flex-1 flex items-center gap-4 bg-black bg-opacity-40 p-2 px-4 border-x border-gray-800 rounded-lg min-w-0">
             <span className="text-xs text-blue-400 font-bold uppercase tracking-tighter whitespace-nowrap shrink-0">IMPORT BIAS:</span>
             {importWeights.slice(0, palette.length).map((weight, idx) => (
@@ -111,6 +113,22 @@ const Header: React.FC<HeaderProps> = ({
                 />
               </div>
             ))}
+            <div className="flex flex-col items-center flex-1 min-w-[60px] gap-1 border-l border-gray-700 pl-4">
+              <div className="flex items-center gap-2 w-full justify-between">
+                <span className="text-[10px] text-blue-400 font-bold uppercase tracking-tighter">DITHER</span>
+                <span className="text-[10px] text-gray-300 font-mono">{ditherAmount.toFixed(3)}</span>
+              </div>
+              <input 
+                type="range"
+                min="0"
+                max="0.5"
+                step="0.005"
+                value={ditherAmount}
+                onChange={(e) => onDitherChange(parseFloat(e.target.value))}
+                onMouseUp={onWeightCommit}
+                className="w-full h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-white"
+              />
+            </div>
           </div>
         )}
       </div>
@@ -152,7 +170,7 @@ const Header: React.FC<HeaderProps> = ({
           type="file" 
           ref={fileInputRef} 
           className="hidden" 
-          accept="image/png, image/jpeg, image/gif, .c, .asm, .txt, text/plain"
+          accept="image/png, image/jpeg, image/gif, .c, .asm, .bin, .txt, text/plain"
           onChange={handleFileChange}
         />
         <button 

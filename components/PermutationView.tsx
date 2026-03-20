@@ -110,8 +110,8 @@ const PermutationIcon: React.FC<IconProps> = ({ mapping, pixelData, onClick, pal
         ref={canvasRef} 
         width={width} 
         height={height} 
-        className="w-full h-auto block"
-        style={{ imageRendering: 'pixelated' }}
+        className="w-full block"
+        style={{ imageRendering: 'pixelated', aspectRatio: '4 / 3' }}
       />
       <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-20 flex items-center justify-center">
         {isTrivial && (
